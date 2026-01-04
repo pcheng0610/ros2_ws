@@ -1,0 +1,105 @@
+/**:
+    ros__parameters:
+        # ---------------------------------------------------------
+        # 核心开关
+        # ---------------------------------------------------------
+        use_imu_as_input: False             # False: 使用紧耦合融合 (推荐); True: 仅用IMU做预测
+        prop_at_freq_of_imu: True
+        check_satu: True
+        init_map_size: 10
+        point_filter_num: 3                 # Mid-70点云较密，建议设为3进行降采样，减轻计算压力
+        space_down_sample: True
+        filter_size_surf: 0.5
+        filter_size_map: 0.5
+        ivox_nearby_type: 6
+        runtime_pos_log_enable: False
+
+        # ---------------------------------------------------------
+        # 话题设置 (已修改为你实际的话题)
+        # ---------------------------------------------------------
+        common:
+            lid_topic: "/livox/lidar"       # 对应 msg_MID70_launch.py 发出的话题
+            imu_topic: "/imu/data_raw"      # 对应 wit_ros2_imu 发出的话题
+            con_frame: False
+            con_frame_num: 1
+            cut_frame: False
+            cut_frame_time_interval: 0.1
+            time_diff_lidar_to_imu: 0.0     # 暂时设为0，如果是硬件同步线连接设0，否则可能需要微调
+
+        prior_pcd:
+            enable: False
+            prior_pcd_map_path: ""
+            init_pose: [ 0.0, 0.0, 0.0 ]
+
+        # ---------------------------------------------------------
+        # 雷达参数 (针对 Mid-70 修改)
+        # ---------------------------------------------------------
+        preprocess:
+            lidar_type:   1                 # 1 代表 Livox 串口系列 (Mid-70, Avia, Mid-360)尝试从 1 改为 2 不行
+            scan_line: 100                    # Mid-70 等效线束通常设为 1 (与 Mid-360 的 4 不同)
+            timestamp_unit: 3               # Livox CustomMsg 格式通常不需要改这个，保留即可
+            blind: 0.05                      # Mid-70 盲区约为 0.1-0.2m，设 0.2 比较安全
+
+        # ---------------------------------------------------------
+        # 建图与IMU参数 (核心修改区域)
+        # ---------------------------------------------------------
+        mapping:
+            imu_en: True
+            extrinsic_est_en: True         # 如果你不想让算法自己乱猜外参，设为 False (前提是下面填的比较准)
+            
+            # 【重要】IMU 时间间隔
+            # 你刚才测得频率是 100Hz，所以这里必须是 1/100 = 0.01
+            imu_time_inte: 0.01             
+            
+            lidar_time_inte: 0.1
+            
+            # IMU 量程 (根据幻尔 Wit 传感器参数)
+            satu_acc: 16.0                  # 16g
+            satu_gyro: 35.0                 # 2000 deg/s ≈ 35 rad/s
+            
+            acc_norm: 1.0                   # 你的驱动输出单位已经是 m/s^2，保持 1.0 即可
+            
+            lidar_meas_cov: 0.01
+            acc_cov_output: 500.0
+            gyr_cov_output: 1000.0
+            b_acc_cov: 0.0001
+            b_gyr_cov: 0.0001
+            imu_meas_acc_cov: 0.01
+            imu_meas_omg_cov: 0.01
+            gyr_cov_input: 0.01
+            acc_cov_input: 0.1
+            plane_thr: 0.1
+            match_s: 81.0
+            ivox_grid_resolution: 2.0
+            
+            # 重力对齐
+            gravity: [ 0.0, 0.0, -9.810 ]
+            gravity_init: [ 0.0, 0.0, -9.810 ]
+
+            # -----------------------------------------------------
+            # 外参 (Extrinsics) - 最容易导致建图飞掉的地方
+            # -----------------------------------------------------
+            
+            # 平移: IMU 相对于 雷达 的位置 (单位: 米)
+            # 假设 IMU 贴在雷达背面，X/Y 居中，Z 轴向后约 4-5cm
+            extrinsic_T: [ 0.0, 0.0, -0.05 ] 
+
+            # 旋转: IMU 坐标系 -> 雷达坐标系 的旋转矩阵
+            # 默认假设：IMU 的 X/Y/Z 轴朝向与雷达完全一致
+            # 如果建图时点云在转圈或乱飞，通常是这里需要改
+            extrinsic_R: [ 1.0, 0.0, 0.0,
+                           0.0, 1.0, 0.0,
+                           0.0, 0.0, 1.0 ]
+
+        odometry:
+            publish_odometry_without_downsample: False
+
+        publish:
+            path_en: True
+            scan_publish_en: True
+            scan_bodyframe_pub_en: False
+            tf_send_en: True
+
+        pcd_save:
+            pcd_save_en: True
+            interval: -1
